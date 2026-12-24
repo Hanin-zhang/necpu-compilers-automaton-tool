@@ -199,7 +199,7 @@ describe('04-F1 最小化结果', () => {
     }
     render(<ResultPanel preview={{
       source, drawing: { ...source, machine: dfa }, result, groups: { M0: ['0', 'T'] }, original: false, selected: 'M0',
-    }} select={vi.fn()} apply={vi.fn()} minimize={vi.fn()} pending={false} error="" />)
+    }} select={vi.fn()} apply={vi.fn()} minimize={vi.fn()} showRegex={vi.fn()} pending={false} error="" />)
     expect(screen.getByText('移除不可达状态 {1, 2}。')).toBeVisible()
     expect(screen.getByText('新增陷阱状态 T，补全 2 条缺失转移。')).toBeVisible()
     expect(screen.getByText('0、T 合并为 M0。')).toBeVisible()

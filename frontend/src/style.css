@@ -186,3 +186,23 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 .regex-form p { font-size: 14px; line-height: 1.6; }
 .regex-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .regex-keys button { font-size: 18px; padding: 0; border-radius: 12px; }
+
+.regex-output label { font-size: 15px; font-weight: 560; }
+.regex-output textarea {
+  font: 19px/1.5 ui-monospace, Menlo, monospace;
+  padding: 12px 15px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.regex-output .link svg { width: 16px; height: 16px; }
+.elimination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  max-height: 24dvh;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.elimination li { overflow-wrap: anywhere; }
+.elimination li:not(:last-child)::after { content: '→'; margin-left: 8px; color: var(--secondary); }

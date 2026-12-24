@@ -109,6 +109,12 @@ export function minimize(input: Automaton, signal: AbortSignal): Promise<Minimiz
   return postMachine('/api/automata/minimize', input, signal)
 }
 
+export type RegexResult = { expression: string; eliminationOrder: string[] }
+
+export function toRegex(input: Automaton, signal: AbortSignal): Promise<RegexResult> {
+  return postMachine('/api/automata/to-regex', input, signal)
+}
+
 export function fromRegex(expression: string, signal: AbortSignal): Promise<Automaton> {
   return postMachine('/api/automata/from-regex', { expression }, signal)
 }

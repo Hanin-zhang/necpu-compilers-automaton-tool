@@ -77,6 +77,15 @@ describe('05-F1 正规式输入', () => {
     expect([field.selectionStart, field.selectionEnd]).toEqual([2, 3])
   })
 
+  it('阻止生成含编辑器分隔符、无法再次打开的图', async () => {
+    const { type } = await open(async () => Response.json({ ...nfa, alphabet: ['a,b'] }))
+    const original = nodes()
+    type('\\{a,b}')
+    click('生成 ε-NFA')
+    expect(await screen.findByRole('alert')).toHaveTextContent('不能包含空白或逗号')
+    expect(nodes()).toBe(original)
+  })
+
   it('修改输入后忽略迟到的结果，并保留新输入', async () => {
     let resolve!: (r: Response) => void
     let signal!: AbortSignal

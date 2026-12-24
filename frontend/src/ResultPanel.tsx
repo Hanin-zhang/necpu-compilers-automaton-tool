@@ -14,6 +14,7 @@ type Props = {
   select: (state: string, symbol?: string) => void
   apply: () => void
   minimize: () => void
+  showRegex: () => void
   pending: boolean
   error: string
 }
@@ -59,7 +60,7 @@ function PartitionDetails({ result }: { result: Minimization }) {
   </>
 }
 
-export default function ResultPanel({ preview, select, apply, minimize, pending, error }: Props) {
+export default function ResultPanel({ preview, select, apply, minimize, showRegex, pending, error }: Props) {
   const { result, groups, selected, cell } = preview
   const { dfa } = result
   const minimized = 'partitions' in result
@@ -105,8 +106,11 @@ export default function ResultPanel({ preview, select, apply, minimize, pending,
     {!minimized && <SubsetDetails preview={preview} />}
     <div className="section-head">
       <h3>DFA 转换矩阵</h3>
-      <Button title="导出 DFA 矩阵 CSV" className="icon"
-        onClick={() => download(preview.drawing.name + '.csv', csv(dfa), 'text/csv')}><Download /></Button>
+      <div className="flex items-center gap-3">
+        <Button className="link" disabled={pending} onClick={showRegex}>DFA 转正规式</Button>
+        <Button title="导出 DFA 矩阵 CSV" className="icon"
+          onClick={() => download(preview.drawing.name + '.csv', csv(dfa), 'text/csv')}><Download /></Button>
+      </div>
     </div>
     <Matrix value={dfa} inspect={select} selected={cell} />
     {dfa.alphabet.length > 0 && <p className="caption">{minimized

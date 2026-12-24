@@ -28,6 +28,11 @@ public class AutomatonController {
         return new DfaMinimizer().minimize(validator.validate(automaton));
     }
 
+    @PostMapping("/api/automata/to-regex")
+    public StateElimination.Result toRegex(@RequestBody Automaton automaton) {
+        return new StateElimination().convert(validator.validate(automaton));
+    }
+
     record RegexRequest(String expression) {}
 
     @PostMapping("/api/automata/from-regex")

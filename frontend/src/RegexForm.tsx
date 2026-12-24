@@ -49,6 +49,10 @@ export default function RegexForm({ expression, change, save }: Props) {
     try {
       const machine = await fromRegex(expression, control.signal)
       control.signal.throwIfAborted()
+      // 与定义编辑和 JSON 重载的分隔规则保持一致，避免生成无法重新打开的图。
+      if (machine.alphabet.some(symbol => /[\s,，]/.test(symbol))) {
+        throw new DefinitionError('expression', '单个符号中不能包含空白或逗号，请修改花括号内的内容。')
+      }
       const positions = await arrange(machine)
       if (!control.signal.aborted) save({ name: 'ε-NFA · ' + expression, machine, positions }, true)
     } catch (e) {
@@ -84,7 +88,7 @@ export default function RegexForm({ expression, change, save }: Props) {
       {keys.map(([key, title]) => <Button className="secondary" title={'插入' + title} key={key}
         onClick={() => insert(key)}>{key}</Button>)}
     </div>
-    <p id="regex-help">每个字符代表一个符号，空白会被忽略。先算闭包 *，再算相邻连接，最后算并集 |。ε 表示空串，∅ 表示空语言。输入 <code>\*</code> 匹配星号本身。</p>
+    <p id="regex-help">默认每个字符是一个符号，忽略空白。用 <code>{'\\{id}'}</code> 表示单个符号 id。先算闭包 *，再算相邻连接，最后算并集 |。ε 表示空串，∅ 表示空语言。输入 <code>\*</code> 匹配星号本身。</p>
     <div className="group">
       <Button className="item" onClick={() => insert(sampleC, true)}>
         填入样例 C<strong>{sampleC}</strong>

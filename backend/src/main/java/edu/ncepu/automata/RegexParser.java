@@ -13,6 +13,16 @@ final class RegexParser {
         }
     }
 
+    private static final String ESCAPED = "|*()\\∅";
+
+    // 用 \{id} 区分单个符号 id 和两个符号 i、d 的连接。
+    static String literal(String symbol) {
+        if (symbol.codePointCount(0, symbol.length()) == 1 && !symbol.equals(",") && !symbol.equals("，")) {
+            return ESCAPED.contains(symbol) ? "\\" + symbol : symbol;
+        }
+        return "\\{" + symbol.replace("\\", "\\\\").replace("}", "\\}") + "}";
+    }
+
     static List<Token> parse(String expression) {
         if (expression == null) throw new InvalidAutomaton("expression", "请填写正规式");
         int[] input = expression.codePoints().toArray();
@@ -53,9 +63,27 @@ final class RegexParser {
                     if (c == '\\') {
                         if (++i == input.length) throw error(start, "反斜杠后缺少转义字符");
                         c = input[i];
-                        if (c == 'ε') throw error(start, "ε 保留给空转移，不能作为普通符号");
-                        if ("|*()\\∅".indexOf(c) < 0) throw error(start, "不支持该转义，请检查反斜杠后的字符");
-                        output.add(new Token(Kind.SYMBOL, start, Character.toString(c)));
+                        if (c == '{') {
+                            StringBuilder symbol = new StringBuilder();
+                            while (++i < input.length && input[i] != '}') {
+                                if (input[i] == '\\') {
+                                    if (++i == input.length || (input[i] != '\\' && input[i] != '}')) {
+                                        throw error(i - 1, "符号内部只能转义反斜杠和右花括号");
+                                    }
+                                }
+                                symbol.appendCodePoint(input[i]);
+                            }
+                            if (i == input.length) throw error(start, "符号缺少右花括号");
+                            String value = symbol.toString();
+                            if (value.isBlank() || !value.equals(value.strip()) || value.equals("ε")) {
+                                throw error(start, "符号不能为空、带首尾空白或使用保留字符 ε");
+                            }
+                            output.add(new Token(Kind.SYMBOL, start, value));
+                        } else {
+                            if (c == 'ε') throw error(start, "ε 保留给空转移，不能作为普通符号");
+                            if (ESCAPED.indexOf(c) < 0) throw error(start, "不支持该转义，请检查反斜杠后的字符");
+                            output.add(new Token(Kind.SYMBOL, start, Character.toString(c)));
+                        }
                     } else if (c == 'ε') {
                         output.add(new Token(Kind.EPSILON, i));
                     } else if (c == '∅') {

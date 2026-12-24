@@ -136,4 +136,24 @@ class AutomatonControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field").value("expression"));
     }
+
+    @Test
+    void toRegexIncludesExpressionAndEliminationOrder() throws Exception {
+        mvc.perform(post("/api/automata/to-regex").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["0","1","2"],"alphabet":["a","b"],"startState":"0","acceptStates":["2"],
+                 "matrix":{"0":{"a":["1"],"b":["0"]},"1":{"b":["2"]}}}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expression").value("b*ab"))
+                .andExpect(jsonPath("$.eliminationOrder.length()").value(3));
+    }
+
+    @Test
+    void toRegexValidatesReferences() throws Exception {
+        mvc.perform(post("/api/automata/to-regex").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["0"],"alphabet":["a"],"startState":"0","acceptStates":[],"matrix":{"0":{"a":["9"]}}}
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("matrix[0][a]"));
+    }
 }
