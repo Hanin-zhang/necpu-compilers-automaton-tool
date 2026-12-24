@@ -5,6 +5,7 @@ import { DefinitionError, validateMachine } from './automaton'
 import { download, example, examples, type Drawing, moveState, decodeDrawing } from './document'
 import { Button, Sheet } from './Controls'
 import Diagram from './Diagram'
+import RegexForm, { sampleC } from './RegexForm'
 import ResultPanel from './ResultPanel'
 import { useTransformation } from './useTransformation'
 import EditorForms from './EditorForms'
@@ -13,7 +14,7 @@ import { arrange } from './layout'
 import { spring } from './useCamera'
 
 const titles = {
-  inspector: '编辑工具', state: '添加状态', arc: '添加转移', definition: '编辑定义',
+  regex: '正规式转 ε-NFA', inspector: '编辑工具', state: '添加状态', arc: '添加转移', definition: '编辑定义',
   symbol: '添加符号列', cell: '编辑转移', help: '使用说明', examples: '选择示例', file: '文件',
 }
 
@@ -61,6 +62,7 @@ export default function App() {
   const [index, setIndex] = useState(0)
   const [revision, setRevision] = useState(0)
   const [panel, open] = useState<Panel>()
+  const [expression, setExpression] = useState('')
   const [sidebar, setSidebar] = useState(true)
   const [status, setStatus] = useState('校验中')
   const [attempt, retry] = useState(0)
@@ -189,17 +191,22 @@ export default function App() {
     <AnimatePresence>
       {panel && <Sheet title={title} close={close}>
         {panel.type === 'inspector' ? inspector :
+          panel.type === 'regex' ? <RegexForm expression={expression} change={setExpression} save={save} /> :
           panel.type === 'examples' ? <div className="group">
             {examples.map(({ name }, i) =>
               <Button className="item" key={name} onClick={() => save(example(i), true)}>
                 {name}{drawing.name === name && <Check className="ml-auto text-accent" />}
               </Button>)}
+            <Button className="item" onClick={() => { setExpression(sampleC); open({ type: 'regex' }) }}>
+              C · 正规式 {sampleC}
+            </Button>
           </div> :
           panel.type === 'file' ? <Files drawing={shown} save={save} /> :
           panel.type === 'help' ? <ol className="guide">
             <li>双击空白处添加状态，拖动状态调整位置。点击状态可修改名称、初态和终态。</li>
             <li>从状态右侧连接点拖至目标，或选择“添加转移”。起点和目标相同即为自环。</li>
             <li>点击连线修改符号。点击矩阵单元格可选择多个目标，留空表示没有转移。</li>
+            <li>选择“正规式转 ε-NFA”，输入正规式或填入样例 C。生成后可以查看矩阵、继续确定化，或撤销恢复原图。</li>
             <li>选择“确定化”生成完整 DFA。点选子集或矩阵查看推导，可切换原图。选择“使用此 DFA”继续编辑，撤销可恢复原图。</li>
             <li>选择“最小化”查看等价类和划分过程。NFA 请先确定化，再从结果面板直接最小化。此时“原图”显示最小化之前的 DFA。</li>
             <li>拖动画布平移，滚轮或双指缩放。使用 ⌘ Z 或 Ctrl Z 撤销，按住 Shift 可重做。</li>

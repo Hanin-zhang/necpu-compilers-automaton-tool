@@ -2,11 +2,12 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Background, BaseEdge, Handle, Position, ReactFlow, type Node, type Edge, type NodeProps, type EdgeProps } from '@xyflow/react'
 import { ArrowRight, CircleDot, Maximize, Minus, Plus, Redo2, Undo2, Waypoints, X } from 'lucide-react'
 import { Button } from './Controls'
-import { edges, type Arc, type Drawing, type Point } from './document'
+import type { Arc, Drawing, Point } from './document'
+import { routeEdges } from './edgeRouting'
 import { useCamera } from './useCamera'
 
 type State = Node<{ initial: boolean; final: boolean }, 'state'>
-type Transition = Edge<{ arc: Arc; from: Point; to: Point; bend: number; below: boolean }, 'transition'>
+type Transition = Edge<{ arc: Arc; path: string; label: Point }, 'transition'>
 
 function StateNode({ id, data }: NodeProps<State>) {
   return <div className={'state-node' + (data.initial ? ' initial' : '') + (data.final ? ' final' : '')}>
@@ -19,51 +20,8 @@ function StateNode({ id, data }: NodeProps<State>) {
   </div>
 }
 
-// A long return edge can otherwise hide its symbol directly behind an intermediate state.
-function bendFor(p: Point, q: Point, reverse: boolean, centers: Point[]) {
-  const dx = q.x - p.x, dy = q.y - p.y
-  const length = Math.hypot(dx, dy)
-  let bend = reverse ? Math.min(110, length * .43) : 0
-  if (length < 180) return bend
-  for (const at of centers) {
-    const x = at.x - p.x, y = at.y - p.y
-    const t = (x * dx + y * dy) / (length * length)
-    if (t <= 0 || t >= 1) continue
-    const offset = (y * dx - x * dy) / length
-    if (Math.abs(offset) < 62) {
-      const needed = Math.min(360, (80 + Math.max(0, offset)) / (2 * t * (1 - t)))
-      bend = Math.max(bend, needed)
-    }
-  }
-  return bend
-}
-
-function curve(p: Point, q: Point, loop: boolean, bend: number, below: boolean) {
-  if (loop && below) return {
-    path: `M${p.x - 24},${p.y + 32} c-68,94 116,94 48,2`,
-    label: { x: p.x, y: p.y + 103 },
-  }
-  if (loop) return {
-    path: `M${p.x - 24},${p.y - 32} c-68,-94 116,-94 48,-2`,
-    label: { x: p.x, y: p.y - 103 },
-  }
-  const dx = q.x - p.x, dy = q.y - p.y
-  const length = Math.hypot(dx, dy) || 1
-  const center = { x: (p.x + q.x) / 2 - dy / length * bend, y: (p.y + q.y) / 2 + dx / length * bend }
-  function tangent(at: Point, radius: number) {
-    const r = radius / (Math.hypot(center.x - at.x, center.y - at.y) || 1)
-    return { x: at.x + (center.x - at.x) * r, y: at.y + (center.y - at.y) * r }
-  }
-  const a = tangent(p, 41), b = tangent(q, 44)
-  return {
-    path: `M${a.x},${a.y} Q${center.x},${center.y} ${b.x},${b.y}`,
-    label: { x: (a.x + b.x + 2 * center.x) / 4, y: (a.y + b.y + 2 * center.y) / 4 },
-  }
-}
-
 function TransitionEdge({ data }: EdgeProps<Transition>) {
-  const { from, to, arc, bend, below } = data!
-  const { path, label } = curve(from, to, arc.source === arc.target, bend, below)
+  const { arc, path, label } = data!
   const text = arc.symbols.join(', ')
   const width = Math.max(32, 16 + text.length * 10)
   return <>
@@ -119,30 +77,25 @@ export default function Diagram({ drawing, revision, review, editState, editArc,
     : positions, [machine.states, positions, vertical])
   const camera = useCamera(projected, revision, vertical)
   const center = (at: Point) => ({ x: at.x + 40, y: at.y + 40 })
-  const { nodes, transitions } = useMemo(() => {
+  const nodes = useMemo(() => {
     const position = (id: string) => dragging?.id === id ? dragging.point : projected[id]
     const focus = new Set(review?.focus)
-    const nodes: State[] = machine.states.map(id => ({
+    return machine.states.map<State>(id => ({
       className: focus.has(id) ? 'focused' : undefined,
       id, type: 'state', handles: ports, position: { x: position(id).x - 40, y: position(id).y - 40 }, width: 80, height: 80, ariaLabel: '状态 ' + id,
       data: { initial: machine.startState === id, final: machine.acceptStates.includes(id) },
     }))
-    const centers = machine.states.map(position)
-    const arcs = edges(machine)
-    const pairs = new Set(arcs.map(a => JSON.stringify([a.source, a.target])))
-    const transitions: Transition[] = arcs.map(arc => {
-      const { source, target } = arc
-      const from = position(source), to = position(target)
-      const reverse = pairs.has(JSON.stringify([target, source]))
+  }, [machine, projected, dragging, review])
+  const transitions = useMemo(() => {
+    const position = (id: string) => dragging?.id === id ? dragging.point : projected[id]
+    return routeEdges(machine, position, vertical).map<Transition>(data => {
+      const { source, target, symbols } = data.arc
       return {
-        id: JSON.stringify([source, target]), type: 'transition', source, target,
-        ariaLabel: `${source} 经 ${arc.symbols.join('、')} 到 ${target}`,
-        data: { arc, from, to, bend: bendFor(from, to, reverse, centers),
-          below: vertical && source !== machine.startState },
+        id: JSON.stringify([source, target]), type: 'transition', source, target, data,
+        ariaLabel: source + ' 经 ' + symbols.join('、') + ' 到 ' + target,
       }
     })
-    return { nodes, transitions }
-  }, [machine, projected, dragging, vertical, review])
+  }, [machine, projected, dragging, vertical])
   return <div className={review ? 'canvas reviewing' : 'canvas'} ref={camera.container} {...camera.handlers}
     onDoubleClick={e => {
       if (review) return

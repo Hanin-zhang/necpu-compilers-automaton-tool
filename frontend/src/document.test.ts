@@ -2,6 +2,7 @@ import { arrange } from './layout'
 import { expect, it, describe, vi } from 'vitest'
 import { addColumn, complete, csv, moveState, decodeDrawing, definition, edges, example, removeState, saveState, setArc, setCell } from './document'
 import { parseDefinition } from './automaton'
+import { routeEdges } from './edgeRouting'
 import { rubber } from './useCamera'
 
 describe('状态图和矩阵', () => {
@@ -145,5 +146,41 @@ describe('02-F3 文件导入和导出', () => {
     const rows = csv(m).split('\r\n')
     expect(rows[0]).toBe('\ufeff"状态","a","b","ε"')
     expect(rows[2]).toBe('"1","∅","{2}","{0, 2}"')
+  })
+})
+
+describe('05-F1 转换结果的连线', () => {
+  it('样例 C 的下层自环与竖向转移标签保持间距', () => {
+    const m = complete({
+      states: ['D1', 'D2'], alphabet: ['a', 'b'], startState: 'D2', acceptStates: [],
+      matrix: { D2: { a: ['D1'], b: ['D2'] }, D1: { a: ['D1'] } },
+    })
+    const routes = routeEdges(m, id => ({ x: 0, y: id === 'D1' ? 0 : 244 }), false)
+    const loop = routes.find(r => r.arc.source === 'D2' && r.arc.target === 'D2')!
+    const transition = routes.find(r => r.arc.source !== r.arc.target)!
+    expect(loop.label.y).toBeGreaterThan(244)
+    expect(loop.label.y - transition.label.y).toBeGreaterThan(30)
+  })
+
+  it('样例 C 最小化后的回边避开相邻的双向边，横竖屏均可识别每个标签', () => {
+    const m = complete({
+      states: ['M0', 'M1', 'M2', 'M3'], alphabet: ['a', 'b'], startState: 'M0', acceptStates: ['M3'],
+      matrix: {
+        M0: { a: ['M1'], b: ['M0'] }, M1: { a: ['M1'], b: ['M2'] },
+        M2: { a: ['M1'], b: ['M3'] }, M3: { a: ['M1'], b: ['M0'] },
+      },
+    })
+    for (const vertical of [false, true]) {
+      const routes = routeEdges(m, id => {
+        const offset = m.states.indexOf(id) * 244
+        return vertical ? { x: 0, y: offset } : { x: offset, y: 0 }
+      }, vertical)
+      expect(routes).toHaveLength(8)
+      for (const [i, { label }] of routes.entries()) {
+        for (const other of routes.slice(i + 1)) {
+          expect(Math.max(Math.abs(label.x - other.label.x), Math.abs(label.y - other.label.y))).toBeGreaterThan(32)
+        }
+      }
+    }
   })
 })

@@ -1,4 +1,4 @@
-import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, Combine, Workflow, RotateCw, Braces, CaseSensitive } from 'lucide-react'
+import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, Combine, Regex, Workflow, RotateCw, Braces, CaseSensitive } from 'lucide-react'
 import { Button } from './Controls'
 import type { Operation } from './useTransformation'
 import Matrix from './Matrix'
@@ -8,7 +8,7 @@ export type Panel =
   | { type: 'state'; id?: string; point?: Point }
   | { type: 'arc'; arc: Arc }
   | { type: 'cell'; source: string; symbol: string }
-  | { type: 'symbol' | 'definition' | 'file' | 'help' | 'inspector' | 'examples' }
+  | { type: 'regex' | 'symbol' | 'definition' | 'file' | 'help' | 'inspector' | 'examples' }
 
 type Props = {
   drawing: Drawing
@@ -44,6 +44,9 @@ export default function Inspector({ drawing, open, status, retry, run, pending, 
       </Button>
       <Button className="secondary" onClick={() => run('minimize')} disabled={!!pending}>
         <Combine />{pending === 'minimize' ? '最小化中…' : '最小化'}
+      </Button>
+      <Button className="secondary col-span-2" onClick={() => open({ type: 'regex' })}>
+        <Regex />正规式转 ε-NFA
       </Button>
     </div>
     {error && <p role="alert" className="mt-2 text-sm">{error}</p>}

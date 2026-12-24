@@ -109,7 +109,11 @@ export function minimize(input: Automaton, signal: AbortSignal): Promise<Minimiz
   return postMachine('/api/automata/minimize', input, signal)
 }
 
-async function postMachine<T>(url: string, input: Automaton, signal: AbortSignal): Promise<T> {
+export function fromRegex(expression: string, signal: AbortSignal): Promise<Automaton> {
+  return postMachine('/api/automata/from-regex', { expression }, signal)
+}
+
+async function postMachine<T>(url: string, input: Automaton | { expression: string }, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

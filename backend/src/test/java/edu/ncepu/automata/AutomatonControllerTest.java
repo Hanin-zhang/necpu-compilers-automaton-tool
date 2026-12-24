@@ -104,4 +104,36 @@ class AutomatonControllerTest {
                 .andExpect(jsonPath("$.field").value("matrix[0][ε]"))
                 .andExpect(jsonPath("$.message").value("存在 ε 转移，请先确定化"));
     }
+
+    @Test
+    void fromRegexReturnsNormalizedAutomaton() throws Exception {
+        mvc.perform(post("/api/automata/from-regex").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expression":"(a|b)*abb"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.states.length()").value(14))
+                .andExpect(jsonPath("$.alphabet.length()").value(2))
+                .andExpect(jsonPath("$.matrix['6']['ε'].length()").value(2))
+                .andExpect(jsonPath("$.matrix['6'].a").isEmpty())
+                .andExpect(jsonPath("$.acceptStates.length()").value(1));
+    }
+
+    @Test
+    void fromRegexReportsUnmatchedOpeningParenthesis() throws Exception {
+        mvc.perform(post("/api/automata/from-regex").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expression":"(a|b"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("expression[0]"))
+                .andExpect(jsonPath("$.message").value("左括号缺少匹配的右括号"));
+    }
+
+    @Test
+    void fromRegexRequiresAnExpression() throws Exception {
+        mvc.perform(post("/api/automata/from-regex").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("expression"));
+    }
 }

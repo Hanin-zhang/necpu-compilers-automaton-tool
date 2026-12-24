@@ -180,3 +180,9 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 .partition-list li + li { border-top: 1px solid var(--hairline); }
 .partition-list span { min-width: 48px; flex: none; color: var(--secondary); font-size: 13px; }
 .switch-view button { padding-inline: 7px; }
+
+.regex-form input, .regex-form strong, .regex-keys button { font-family: ui-monospace, Menlo, monospace; }
+.regex-form input { font-size: 19px; }
+.regex-form p { font-size: 14px; line-height: 1.6; }
+.regex-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.regex-keys button { font-size: 18px; padding: 0; border-radius: 12px; }
