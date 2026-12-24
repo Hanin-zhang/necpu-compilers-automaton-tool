@@ -1,0 +1,9 @@
+.DS_Store
+.idea/
+*.iml
+*.log
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
