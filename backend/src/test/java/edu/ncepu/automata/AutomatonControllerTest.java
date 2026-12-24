@@ -78,4 +78,30 @@ class AutomatonControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field").value("matrix[0][a]"));
     }
+
+    @Test
+    void minimizeReturnsGroupsMappingAndCompletion() throws Exception {
+        mvc.perform(post("/api/automata/minimize").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["S","U"],"alphabet":["a"],"startState":"S","acceptStates":["S"],"matrix":{}}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyMinimal").value(false))
+                .andExpect(jsonPath("$.removed[0]").value("U"))
+                .andExpect(jsonPath("$.trap").value("T"))
+                .andExpect(jsonPath("$.missingTransitions").value(1))
+                .andExpect(jsonPath("$.partitions[0][0][0]").value("S"))
+                .andExpect(jsonPath("$.mapping.T").value("M1"))
+                .andExpect(jsonPath("$.dfa.matrix.M0.a[0]").value("M1"));
+    }
+
+    @Test
+    void minimizeExplainsHowToHandleAnNfa() throws Exception {
+        mvc.perform(post("/api/automata/minimize").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["0"],"alphabet":[],"startState":"0","acceptStates":[],
+                 "matrix":{"0":{"ε":["0"]}}}
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("matrix[0][ε]"))
+                .andExpect(jsonPath("$.message").value("存在 ε 转移，请先确定化"));
+    }
 }

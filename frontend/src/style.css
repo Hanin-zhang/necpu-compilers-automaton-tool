@@ -153,7 +153,7 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 }
 .layout-error { top: 84px; left: 24px; padding: 12px 18px; color: var(--error); }
 
-/* 确定化预览与原图共用画布，选中态保留初态箭头和终态双环。 */
+/* 算法预览与原图共用画布，选中态保留初态箭头和终态双环。 */
 .reviewing .react-flow__handle { display: none; }
 .reviewing .react-flow__edge, .reviewing .symbol { cursor: default; }
 .reviewing .react-flow__node { cursor: pointer; }
@@ -161,16 +161,22 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .switch-view button { min-width: 56px; }
-.switch-view button[aria-pressed=true], .determinization [data-selected=true] {
+.switch-view button[aria-pressed=true], .result-panel [data-selected=true] {
   color: var(--action);
   background-color: color-mix(in srgb, var(--accent) 11%, var(--surface));
 }
-.determinization .section-head { margin-top: 12px; }
-.determinization .matrix { max-height: 32dvh; }
-.determinization thead { position: sticky; top: 0; background: var(--panel); }
+.result-panel .section-head { margin-top: 12px; }
+.result-panel .matrix { max-height: 32dvh; }
+.result-panel thead { position: sticky; top: 0; background: var(--panel); }
 .subsets tbody tr { cursor: pointer; }
 .subsets td { overflow-wrap: anywhere; padding: 6px 4px; max-width: 160px; }
 .subsets td:last-child { font-size: 13px; }
 .derivation { font-size: 14px; margin: 15px 3px 0; overflow-wrap: anywhere; }
 .derivation h3 { font-size: 15px; }
 .derivation p { margin-top: 4px; color: var(--secondary); line-height: 1.55; }
+
+.partition-list { padding: 4px 14px; max-height: 24dvh; overflow: auto; }
+.partition-list li { display: flex; gap: 14px; align-items: baseline; padding: 9px 0; font-size: 14px; overflow-wrap: anywhere; }
+.partition-list li + li { border-top: 1px solid var(--hairline); }
+.partition-list span { min-width: 48px; flex: none; color: var(--secondary); font-size: 13px; }
+.switch-view button { padding-inline: 7px; }

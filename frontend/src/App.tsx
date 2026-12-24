@@ -5,8 +5,8 @@ import { DefinitionError, validateMachine } from './automaton'
 import { download, example, examples, type Drawing, moveState, decodeDrawing } from './document'
 import { Button, Sheet } from './Controls'
 import Diagram from './Diagram'
-import DeterminizationPanel from './DeterminizationPanel'
-import { useDeterminization } from './useDeterminization'
+import ResultPanel from './ResultPanel'
+import { useTransformation } from './useTransformation'
 import EditorForms from './EditorForms'
 import Inspector, { type Panel } from './Inspector'
 import { arrange } from './layout'
@@ -66,9 +66,10 @@ export default function App() {
   const [attempt, retry] = useState(0)
   const reduced = useReducedMotion()
   const drawing = history[index]
-  const determinization = useDeterminization(drawing)
-  const { preview } = determinization
-  const shown = preview && !preview.original ? preview.drawing : drawing
+  const transformation = useTransformation(drawing)
+  const { preview } = transformation
+  const minimized = preview && 'partitions' in preview.result
+  const shown = preview ? (preview.original ? preview.source : preview.drawing) : drawing
   const close = () => open(undefined)
   const layoutTask = useRef<AbortController | null>(null)
   const [layoutError, setLayoutError] = useState(false)
@@ -91,7 +92,7 @@ export default function App() {
     }
   }
   function save(next: Drawing, fit = false) {
-    determinization.reset()
+    transformation.reset()
     setLayoutError(false)
     const entries = [...history.slice(0, index + 1), next].slice(-60)
     setHistory(entries)
@@ -101,14 +102,14 @@ export default function App() {
   }
   function step(delta: number) {
     if (!history[index + delta]) return
-    determinization.reset()
+    transformation.reset()
     if (history[index + delta].positions !== drawing.positions) setRevision(n => n + 1)
     setIndex(index + delta)
   }
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (preview && !panel && e.key === 'Escape') determinization.reset()
+      if (preview && !panel && e.key === 'Escape') transformation.reset()
       if (preview || panel || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
       e.preventDefault()
       step(e.shiftKey ? 1 : -1)
@@ -129,14 +130,18 @@ export default function App() {
   }, [drawing.machine, attempt])
 
   const inspector = preview
-    ? <DeterminizationPanel source={drawing.machine} preview={preview} select={determinization.select}
-        apply={() => save(preview.drawing, true)} />
+    ? <ResultPanel preview={preview} select={transformation.select}
+        apply={() => save(preview.drawing, true)} minimize={() => transformation.run('minimize')}
+        pending={!!transformation.pending} error={transformation.error} />
     : <Inspector drawing={drawing} open={open} status={status} retry={() => retry(n => n + 1)}
-        pending={determinization.pending} error={determinization.error} run={() => {
+        pending={transformation.pending} error={transformation.error} run={action => {
           layoutTask.current?.abort()
-          void determinization.run()
+          void transformation.run(action)
         }} />
-  const title = panel?.type === 'inspector' && preview ? '确定化结果' :
+  const resultTitle = preview && minimized
+    ? '最小化结果 · ' + preview.source.machine.states.length + ' → ' + preview.drawing.machine.states.length + ' 个状态'
+    : '确定化结果'
+  const title = panel?.type === 'inspector' && preview ? resultTitle :
     panel?.type === 'state' && panel.id ? '编辑状态' :
     panel?.type === 'arc' && panel.arc.symbols.length ? '编辑转移' : panel ? titles[panel.type] : ''
 
@@ -161,13 +166,13 @@ export default function App() {
       </nav>
     </header>
     <div className="workspace">
-      <Diagram key={preview ? (preview.original ? 'original' : 'dfa') : 'edit'} drawing={shown} revision={revision}
+      <Diagram key={preview ? (preview.original ? 'original' : minimized ? 'minimum' : 'dfa') : 'edit'} drawing={shown} revision={revision}
         review={preview && {
-          original: preview.original,
-          focus: preview.original ? preview.result.subsets[preview.selected] : [preview.selected],
-          select: determinization.select,
-          switchView: determinization.showOriginal,
-          exit: determinization.reset,
+          original: preview.original, minimized: !!minimized,
+          focus: preview.original ? preview.groups[preview.selected] : [preview.selected],
+          select: transformation.select,
+          switchView: transformation.showOriginal,
+          exit: transformation.reset,
         }}
         editState={(id, point) => open({ type: 'state', id, point })}
         editArc={arc => open({ type: 'arc', arc })}
@@ -196,6 +201,7 @@ export default function App() {
             <li>从状态右侧连接点拖至目标，或选择“添加转移”。起点和目标相同即为自环。</li>
             <li>点击连线修改符号。点击矩阵单元格可选择多个目标，留空表示没有转移。</li>
             <li>选择“确定化”生成完整 DFA。点选子集或矩阵查看推导，可切换原图。选择“使用此 DFA”继续编辑，撤销可恢复原图。</li>
+            <li>选择“最小化”查看等价类和划分过程。NFA 请先确定化，再从结果面板直接最小化。此时“原图”显示最小化之前的 DFA。</li>
             <li>拖动画布平移，滚轮或双指缩放。使用 ⌘ Z 或 Ctrl Z 撤销，按住 Shift 可重做。</li>
             <li>切换示例或新建后可以撤销。刷新前请通过“文件”保存 JSON。</li>
           </ol> : <EditorForms key={panel.type} panel={panel} drawing={drawing} save={save} />}

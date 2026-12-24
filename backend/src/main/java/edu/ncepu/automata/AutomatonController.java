@@ -23,6 +23,11 @@ public class AutomatonController {
         return new SubsetConstruction().convert(validator.validate(automaton));
     }
 
+    @PostMapping("/api/automata/minimize")
+    public DfaMinimizer.Result minimize(@RequestBody Automaton automaton) {
+        return new DfaMinimizer().minimize(validator.validate(automaton));
+    }
+
     record Problem(String field, String message) {}
 
     @ExceptionHandler(InvalidAutomaton.class)

@@ -20,6 +20,16 @@ export type Determinization = {
   steps: Step[]
 }
 
+export type Minimization = {
+  dfa: Automaton
+  alreadyMinimal: boolean
+  removed: string[]
+  trap: string | null
+  missingTransitions: number
+  partitions: string[][][]
+  mapping: Record<string, string>
+}
+
 export type Definition = Record<keyof Automaton, string>
 
 export const samples: { name: string; data: Definition }[] = [
@@ -93,6 +103,10 @@ export async function validateMachine(input: Automaton, signal: AbortSignal): Pr
 
 export function determinize(input: Automaton, signal: AbortSignal): Promise<Determinization> {
   return postMachine('/api/automata/determinize', input, signal)
+}
+
+export function minimize(input: Automaton, signal: AbortSignal): Promise<Minimization> {
+  return postMachine('/api/automata/minimize', input, signal)
 }
 
 async function postMachine<T>(url: string, input: Automaton, signal: AbortSignal): Promise<T> {

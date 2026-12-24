@@ -8,7 +8,7 @@ type Props = {
   value: Automaton
   edit?: (state: string, symbol: string) => void
   inspect?: (state: string, symbol?: string) => void
-  selected?: Step
+  selected?: Pick<Step, 'source' | 'symbol'>
 }
 
 export default function Matrix({ value, edit, inspect, selected }: Props) {

@@ -18,7 +18,7 @@ export function bounds(points: Positions) {
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
 }
 
-export function useCamera(positions: Positions, revision: number) {
+export function useCamera(positions: Positions, revision: number, portrait: boolean) {
   const container = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
   const x = useMotionValue(0), y = useMotionValue(0), z = useMotionValue(1)
@@ -58,9 +58,11 @@ export function useCamera(positions: Positions, revision: number) {
   const fit = useCallback((instant = false) => {
     const { clientWidth: w, clientHeight: h } = container.current!
     const { left, right, top, bottom } = box.current
-    const zoom = clamp(Math.min((w - 32) / (right - left + 200), (h - 156) / (bottom - top + 156)), .18, 1.24)
+    // Portrait loops extend 118 units from their state. Keep them clear of both floating toolbars.
+    const marginY = portrait ? 136 : 78
+    const zoom = clamp(Math.min((w - 32) / (right - left + 200), (h - 156) / (bottom - top + 2 * marginY)), .18, 1.24)
     move({ x: (w - (left + right) * zoom) / 2, y: (h - (top + bottom) * zoom) / 2, zoom }, instant)
-  }, [move])
+  }, [move, portrait])
 
   const zoomBy = useCallback((ratio: number, anchor?: Point) => {
     const { clientWidth: w, clientHeight: h } = container.current!

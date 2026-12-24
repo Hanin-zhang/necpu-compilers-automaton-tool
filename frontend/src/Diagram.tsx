@@ -88,6 +88,7 @@ type Props = {
   revision: number
   review?: {
     original: boolean
+    minimized: boolean
     focus: string[]
     select: (state: string) => void
     switchView: (original: boolean) => void
@@ -116,7 +117,7 @@ export default function Diagram({ drawing, revision, review, editState, editArc,
   const projected = useMemo(() => vertical
     ? Object.fromEntries(machine.states.map(s => [s, { x: positions[s].y, y: positions[s].x }]))
     : positions, [machine.states, positions, vertical])
-  const camera = useCamera(projected, revision)
+  const camera = useCamera(projected, revision, vertical)
   const center = (at: Point) => ({ x: at.x + 40, y: at.y + 40 })
   const { nodes, transitions } = useMemo(() => {
     const position = (id: string) => dragging?.id === id ? dragging.point : projected[id]
@@ -175,7 +176,7 @@ export default function Diagram({ drawing, revision, review, editState, editArc,
     </ReactFlow>
     {review ? <div className="glass history switch-view">
       <Button aria-pressed={review.original} onClick={() => review.switchView(true)}>原图</Button>
-      <Button aria-pressed={!review.original} onClick={() => review.switchView(false)}>DFA</Button>
+      <Button aria-pressed={!review.original} onClick={() => review.switchView(false)}>{review.minimized ? '最小 DFA' : 'DFA'}</Button>
       <i />
       <Button title="返回编辑" onClick={review.exit}><X /></Button>
     </div> : <div className="glass history">
