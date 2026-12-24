@@ -55,48 +55,59 @@ describe('定义编辑与校验', () => {
     expect(() => parseDefinition({ ...samples[0].data, matrix: '0 a 1\n\n1 b' })).toThrow('第 3 行')
   })
 
-  it('加载 A，遇到 400 保留编辑内容、定位错误，修正后再次提交', async () => {
-    const fetch = vi.fn()
-      .mockResolvedValueOnce(Response.json(sampleA))
+  it('定义校验返回 400 后保留输入并聚焦，修正后同步矩阵', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(sampleA))
       .mockResolvedValueOnce(Response.json({ field: 'matrix[0][a]', message: '未知目标 9' }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json(sampleA))
       .mockResolvedValueOnce(Response.json(sampleA))
     vi.stubGlobal('fetch', fetch)
     render(<App />)
-    await screen.findByRole('table')
-    expect(fetch).toHaveBeenCalledWith('/api/automata/validate', expect.objectContaining({ method: 'POST' }))
-    expect(JSON.parse(fetch.mock.calls[0][1].body).matrix).toEqual({
-      '0': { a: ['1'], b: ['0'] }, '1': { b: ['2'] },
-    })
+    await screen.findByText('校验通过')
+    fireEvent.click(screen.getByText('编辑定义'))
     const rules = screen.getByLabelText('转移规则')
     const submit = screen.getByRole('button', { name: '校验并生成矩阵' })
     fireEvent.change(rules, { target: { value: '0 a 9' } })
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
     fireEvent.click(submit)
     expect(await screen.findByRole('alert')).toHaveTextContent('matrix[0][a] · 未知目标 9')
     expect(rules).toHaveValue('0 a 9')
     expect(rules).toHaveFocus()
-    fireEvent.change(rules, { target: { value: samples[0].data.matrix } })
+    expect(screen.getAllByRole('cell')).toHaveLength(8)
+    for (const [label, value] of Object.entries({
+      '状态集合': '0, 1, 2', '终态集合': '2', '初态': '0', '转移规则': samples[0].data.matrix,
+    })) fireEvent.change(screen.getByLabelText(label, {selector: 'input,textarea'}), { target: { value } })
     fireEvent.click(submit)
-    expect(await screen.findByRole('table')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: '状态 0，符号 b' })
+    expect(fetch).toHaveBeenCalledWith('/api/automata/validate', expect.objectContaining({ method: 'POST' }))
+    expect(JSON.parse(fetch.mock.calls[2][1].body).matrix).toEqual({
+      '0': { a: ['1'], b: ['0'] }, '1': { b: ['2'] },
+    })
+    expect(screen.getAllByRole('cell')).toHaveLength(6)
   })
 
   it('编辑后忽略已过期的校验结果', async () => {
     let resolve!: (response: Response) => void
     const pending = new Promise<Response>(done => { resolve = done })
-    vi.stubGlobal('fetch', vi.fn().mockReturnValue(pending))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(sampleA)).mockReturnValue(pending))
     render(<App />)
-    fireEvent.change(screen.getByLabelText('初态'), { target: { value: '2' } })
+    await screen.findByText('校验通过')
+    fireEvent.click(screen.getByText('编辑定义'))
+    fireEvent.click(screen.getByText('校验并生成矩阵'))
+    fireEvent.change(screen.getByLabelText('初态', {selector: 'input'}), { target: { value: 'q2' } })
     await act(async () => resolve(Response.json(sampleA)))
-    expect(screen.getByRole('status')).toHaveTextContent('待校验')
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('初态', {selector: 'input'})).toHaveValue('q2')
+    expect(screen.getAllByRole('cell')).toHaveLength(8)
   })
 
-  it('服务不可用时保留示例并允许重试', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  it('服务不可用时保留本地图并允许重试', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json(sampleA)))
     render(<App />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('无法连接校验服务')
-    expect(screen.getByLabelText('转移规则')).toHaveValue(samples[0].data.matrix)
-    expect(screen.getByRole('button', { name: '校验并生成矩阵' })).toBeEnabled()
+    await screen.findByText('校验服务未连接')
+    expect(screen.getAllByRole('cell')).toHaveLength(8)
+    fireEvent.click(screen.getByText('重试'))
+    await screen.findByText('校验通过')
   })
 })
+
+// Browser-level tests exercise the actual React Flow viewport and pointer gestures.
+vi.mock('./Diagram', () => ({ default: () => null }))

@@ -51,7 +51,7 @@ export function parseDefinition(data: Definition): Automaton {
     }
     const row = matrix[source] ??= Object.create(null)
     const cell = row[symbol] ??= []
-    cell.push(...targets)
+    for (const t of targets) cell.push(t)
   })
   return {
     states: tokens(data.states),
@@ -63,7 +63,10 @@ export function parseDefinition(data: Definition): Automaton {
 }
 
 export async function validate(data: Definition, signal: AbortSignal): Promise<Automaton> {
-  const input = parseDefinition(data)
+  return validateMachine(parseDefinition(data), signal)
+}
+
+export async function validateMachine(input: Automaton, signal: AbortSignal): Promise<Automaton> {
   const response = await fetch('/api/automata/validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
