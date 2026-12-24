@@ -1,4 +1,4 @@
-import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, RotateCw, Braces, CaseSensitive } from 'lucide-react'
+import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, Workflow, RotateCw, Braces, CaseSensitive } from 'lucide-react'
 import { Button } from './Controls'
 import Matrix from './Matrix'
 import { csv, download, type Drawing, type Arc, type Point } from './document'
@@ -9,9 +9,17 @@ export type Panel =
   | { type: 'cell'; source: string; symbol: string }
   | { type: 'symbol' | 'definition' | 'file' | 'help' | 'inspector' | 'examples' }
 
-type Props = { drawing: Drawing; open: (panel: Panel) => void; status: string; retry: () => void }
+type Props = {
+  drawing: Drawing
+  open: (panel: Panel) => void
+  status: string
+  retry: () => void
+  run: () => void
+  pending: boolean
+  error: string
+}
 
-export default function Inspector({ drawing, open, status, retry }: Props) {
+export default function Inspector({ drawing, open, status, retry, run, pending, error }: Props) {
   const m = drawing.machine
   const count = Object.values(m.matrix).flatMap(row => Object.values(row)).reduce((total, cell) => total + cell.length, 0)
   const rows = [
@@ -31,6 +39,10 @@ export default function Inspector({ drawing, open, status, retry }: Props) {
         source: m.startState, target: m.states[1] ?? m.startState, symbols: [],
       } })}><MoveUpRight />添加转移</Button>
     </div>
+    <Button className="secondary w-full mt-2.5" onClick={run} disabled={pending}>
+      <Workflow />{pending ? '确定化中…' : '确定化'}
+    </Button>
+    {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
     <div className="section-head">
       <h3>配置</h3>
       <Button className="link" onClick={() => open({ type: 'definition' })}>编辑定义</Button>

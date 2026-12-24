@@ -11,7 +11,7 @@ import java.util.TreeSet;
 import static edu.ncepu.automata.Automaton.EPSILON;
 
 public final class AutomatonValidator {
-    private static final int MAX_CELLS = 100_000;
+    static final int MAX_CELLS = 100_000;
 
     public Automaton validate(Automaton input) {
         var states = identifiers(input.states(), "states", "状态");

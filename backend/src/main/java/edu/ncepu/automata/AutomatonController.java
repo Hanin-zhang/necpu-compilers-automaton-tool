@@ -18,6 +18,11 @@ public class AutomatonController {
         return validator.validate(automaton);
     }
 
+    @PostMapping("/api/automata/determinize")
+    public SubsetConstruction.Result determinize(@RequestBody Automaton automaton) {
+        return new SubsetConstruction().convert(validator.validate(automaton));
+    }
+
     record Problem(String field, String message) {}
 
     @ExceptionHandler(InvalidAutomaton.class)

@@ -1,12 +1,17 @@
 import { ArrowRight, CircleDot } from 'lucide-react'
 import { useState } from 'react'
-import type { Automaton } from './automaton'
+import type { Automaton, Step } from './automaton'
 import { columns } from './document'
 import { Button } from './Controls'
 
-type Props = { value: Automaton; edit?: (state: string, symbol: string) => void }
+type Props = {
+  value: Automaton
+  edit?: (state: string, symbol: string) => void
+  inspect?: (state: string, symbol?: string) => void
+  selected?: Step
+}
 
-export default function Matrix({ value, edit }: Props) {
+export default function Matrix({ value, edit, inspect, selected }: Props) {
   const { matrix, states, startState, acceptStates } = value
   const symbols = columns(value)
   const [detail, setDetail] = useState('')
@@ -20,7 +25,8 @@ export default function Matrix({ value, edit }: Props) {
         <tbody>{states.map(state => (
           <tr key={state}>
             <th scope="row">
-              <Button title={'编辑状态 ' + state} onClick={() => edit?.(state, '')}>
+              <Button title={(inspect ? '查看状态 ' : '编辑状态 ') + state}
+                onClick={() => inspect ? inspect(state) : edit?.(state, '')}>
                 {state === startState && <ArrowRight className="text-accent" aria-label="初态" />}
                 {state}{accepting.has(state) && <CircleDot className="text-final" aria-label="终态" />}
               </Button>
@@ -28,9 +34,9 @@ export default function Matrix({ value, edit }: Props) {
             {symbols.map(s => {
               const targets = matrix[state][s]
               const text = targets.length ? '{' + targets.join(', ') + '}' : '∅'
-              return <td key={s}>
+              return <td key={s} data-selected={selected?.source === state && selected.symbol === s}>
                 <Button aria-label={`状态 ${state}，符号 ${s}`} className={targets.length ? '' : 'text-secondary'}
-                  onClick={() => edit ? edit(state, s) : setDetail(`δ(${state}, ${s}) = ${text}`)}>{text}</Button>
+                  onClick={() => inspect ? inspect(state, s) : edit ? edit(state, s) : setDetail(`δ(${state}, ${s}) = ${text}`)}>{text}</Button>
               </td>
             })}
           </tr>

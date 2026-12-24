@@ -52,4 +52,30 @@ class AutomatonControllerTest {
                 .andExpect(jsonPath("$.field").isNotEmpty())
                 .andExpect(jsonPath("$.message").isNotEmpty());
     }
+
+    @Test
+    void determinizeReturnsMatrixSubsetsAndTraceInOneResponse() throws Exception {
+        mvc.perform(post("/api/automata/determinize").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["0","1","2"],"alphabet":["a"],"startState":"0","acceptStates":["2"],
+                 "matrix":{"0":{"ε":["1"],"a":["1"]},"1":{"ε":["0"],"a":["2"]}}}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dfa.matrix.D0.a[0]").value("D1"))
+                .andExpect(jsonPath("$.dfa.matrix.D1.ε").doesNotExist())
+                .andExpect(jsonPath("$.dfa.acceptStates[0]").value("D1"))
+                .andExpect(jsonPath("$.subsets.D0.length()").value(2))
+                .andExpect(jsonPath("$.subsets.D1.length()").value(3))
+                .andExpect(jsonPath("$.steps[0].moved[0]").value("1"))
+                .andExpect(jsonPath("$.steps[1].discovered").value(false));
+    }
+
+    @Test
+    void determinizeRejectsUnknownTargetsBeforeConstruction() throws Exception {
+        mvc.perform(post("/api/automata/determinize").contentType(MediaType.APPLICATION_JSON).content("""
+                {"states":["0"],"alphabet":["a"],"startState":"0","acceptStates":[],
+                 "matrix":{"0":{"a":["9"]}}}
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("matrix[0][a]"));
+    }
 }

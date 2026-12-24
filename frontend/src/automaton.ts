@@ -6,6 +6,20 @@ export type Automaton = {
   matrix: Record<string, Record<string, string[]>>
 }
 
+export type Step = {
+  source: string
+  symbol: string
+  moved: string[]
+  target: string
+  discovered: boolean
+}
+
+export type Determinization = {
+  dfa: Automaton
+  subsets: Record<string, string[]>
+  steps: Step[]
+}
+
 export type Definition = Record<keyof Automaton, string>
 
 export const samples: { name: string; data: Definition }[] = [
@@ -28,6 +42,13 @@ export const samples: { name: string; data: Definition }[] = [
     data: {
       states: '0, 1, 2', alphabet: 'a, b', startState: '0', acceptStates: '2',
       matrix: '0  ε  1\n0  a  0  1\n1  b  2',
+    },
+  },
+  {
+    name: 'ε 环 · 非确定分支',
+    data: {
+      states: '0, 1, 2', alphabet: 'a', startState: '0', acceptStates: '2',
+      matrix: '0  ε  1\n1  ε  0\n0  a  1\n1  a  2',
     },
   },
 ]
@@ -67,7 +88,15 @@ export async function validate(data: Definition, signal: AbortSignal): Promise<A
 }
 
 export async function validateMachine(input: Automaton, signal: AbortSignal): Promise<Automaton> {
-  const response = await fetch('/api/automata/validate', {
+  return postMachine('/api/automata/validate', input, signal)
+}
+
+export function determinize(input: Automaton, signal: AbortSignal): Promise<Determinization> {
+  return postMachine('/api/automata/determinize', input, signal)
+}
+
+async function postMachine<T>(url: string, input: Automaton, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),

@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Background, BaseEdge, Handle, Position, ReactFlow, type Node, type Edge, type NodeProps, type EdgeProps } from '@xyflow/react'
-import { ArrowRight, CircleDot, Maximize, Minus, Plus, Redo2, Undo2, Waypoints } from 'lucide-react'
+import { ArrowRight, CircleDot, Maximize, Minus, Plus, Redo2, Undo2, Waypoints, X } from 'lucide-react'
 import { Button } from './Controls'
 import { edges, type Arc, type Drawing, type Point } from './document'
 import { useCamera } from './useCamera'
@@ -86,6 +86,13 @@ const edgeTypes = { transition: TransitionEdge }
 type Props = {
   drawing: Drawing
   revision: number
+  review?: {
+    original: boolean
+    focus: string[]
+    select: (state: string) => void
+    switchView: (original: boolean) => void
+    exit: () => void
+  }
   editState: (id?: string, point?: Point) => void
   editArc: (arc: Arc) => void
   moveState: (id: string, point: Point) => void
@@ -100,7 +107,7 @@ function watchPortrait(callback: () => void) {
   return () => portrait.removeEventListener('change', callback)
 }
 
-export default function Diagram({ drawing, revision, editState, editArc, moveState, arrange, undo, redo }: Props) {
+export default function Diagram({ drawing, revision, review, editState, editArc, moveState, arrange, undo, redo }: Props) {
   const { machine, positions } = drawing
   const [dragging, setDragging] = useState<{ id: string; point: Point }>()
   // The portrait view swaps the axes only for display. Saving and undo use document coordinates.
@@ -113,7 +120,9 @@ export default function Diagram({ drawing, revision, editState, editArc, moveSta
   const center = (at: Point) => ({ x: at.x + 40, y: at.y + 40 })
   const { nodes, transitions } = useMemo(() => {
     const position = (id: string) => dragging?.id === id ? dragging.point : projected[id]
+    const focus = new Set(review?.focus)
     const nodes: State[] = machine.states.map(id => ({
+      className: focus.has(id) ? 'focused' : undefined,
       id, type: 'state', handles: ports, position: { x: position(id).x - 40, y: position(id).y - 40 }, width: 80, height: 80, ariaLabel: '状态 ' + id,
       data: { initial: machine.startState === id, final: machine.acceptStates.includes(id) },
     }))
@@ -132,9 +141,10 @@ export default function Diagram({ drawing, revision, editState, editArc, moveSta
       }
     })
     return { nodes, transitions }
-  }, [machine, projected, dragging, vertical])
-  return <div className="canvas" ref={camera.container} {...camera.handlers}
+  }, [machine, projected, dragging, vertical, review])
+  return <div className={review ? 'canvas reviewing' : 'canvas'} ref={camera.container} {...camera.handlers}
     onDoubleClick={e => {
+      if (review) return
       if (e.target !== e.currentTarget && !(e.target as Element).classList.contains('react-flow__pane')) return
       const rect = e.currentTarget.getBoundingClientRect()
       const { x, y, zoom } = camera.viewport
@@ -146,7 +156,7 @@ export default function Diagram({ drawing, revision, editState, editArc, moveSta
       </marker>
     </defs></svg>
     <ReactFlow<State, Transition> nodes={nodes} edges={transitions} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-      viewport={camera.viewport}
+      viewport={camera.viewport} nodesDraggable={!review} nodesConnectable={!review}
       panOnDrag={false} zoomOnDoubleClick={false} zoomOnPinch={false} zoomOnScroll={false}
       minZoom={.15} maxZoom={3} preventScrolling={false} autoPanOnNodeDrag={false}
       nodeDragThreshold={0} deleteKeyCode={null} elementsSelectable={false} panActivationKeyCode={null}
@@ -155,17 +165,25 @@ export default function Diagram({ drawing, revision, editState, editArc, moveSta
         setDragging(undefined)
         const next = project(center(n.position))
         if (next.x !== positions[n.id].x || next.y !== positions[n.id].y) moveState(n.id, next) }}
-      onNodeClick={(_, n) => editState(n.id)}
-      onEdgeClick={(_, edge) => editArc(edge.data!.arc)}
-      onConnect={({ source, target }) => editArc({ source, target, symbols: [] })}>
+      onNodeClick={(_, n) => {
+        if (!review) editState(n.id)
+        else if (!review.original) review.select(n.id)
+      }}
+      onEdgeClick={review ? undefined : (_, edge) => editArc(edge.data!.arc)}
+      onConnect={review ? undefined : ({ source, target }) => editArc({ source, target, symbols: [] })}>
       <Background gap={22} size={1} color="var(--dot)" />
     </ReactFlow>
-    <div className="glass history">
+    {review ? <div className="glass history switch-view">
+      <Button aria-pressed={review.original} onClick={() => review.switchView(true)}>原图</Button>
+      <Button aria-pressed={!review.original} onClick={() => review.switchView(false)}>DFA</Button>
+      <i />
+      <Button title="返回编辑" onClick={review.exit}><X /></Button>
+    </div> : <div className="glass history">
       <Button title="撤销" disabled={!undo} onClick={undo}><Undo2 /></Button>
       <Button title="重做" disabled={!redo} onClick={redo}><Redo2 /></Button>
       <i />
       <Button title="自动布局" disabled={!arrange} onClick={arrange}><Waypoints /></Button>
-    </div>
+    </div>}
     <div className="legend glass">
       <span><ArrowRight className="text-accent" />初态</span><span><CircleDot className="text-final" />终态</span>
     </div>
