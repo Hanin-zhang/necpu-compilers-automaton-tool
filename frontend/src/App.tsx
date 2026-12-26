@@ -5,6 +5,8 @@ import { DefinitionError, validateMachine } from './automaton'
 import { download, example, examples, type Drawing, moveState, decodeDrawing } from './document'
 import { Button, Sheet } from './Controls'
 import Diagram from './Diagram'
+import ReviewStage from './ReviewStage'
+import SimulationView from './SimulationView'
 import RegexForm, { sampleC } from './RegexForm'
 import RegexOutput from './RegexOutput'
 import ResultPanel from './ResultPanel'
@@ -64,6 +66,8 @@ export default function App() {
   const [revision, setRevision] = useState(0)
   const [panel, open] = useState<Panel>()
   const [expression, setExpression] = useState('')
+  const simulateAfterClose = useRef(false)
+  const [simulating, setSimulating] = useState(false)
   const [sidebar, setSidebar] = useState(true)
   const [status, setStatus] = useState('校验中')
   const [attempt, retry] = useState(0)
@@ -96,6 +100,7 @@ export default function App() {
   }
   function save(next: Drawing, fit = false) {
     transformation.reset()
+    setSimulating(false)
     setLayoutError(false)
     const entries = [...history.slice(0, index + 1), next].slice(-60)
     setHistory(entries)
@@ -106,14 +111,18 @@ export default function App() {
   function step(delta: number) {
     if (!history[index + delta]) return
     transformation.reset()
+    setSimulating(false)
     if (history[index + delta].positions !== drawing.positions) setRevision(n => n + 1)
     setIndex(index + delta)
   }
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (preview && !panel && e.key === 'Escape') transformation.reset()
-      if (preview || panel || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
+      if (!panel && e.key === 'Escape') {
+        transformation.reset()
+        setSimulating(false)
+      }
+      if (simulating || preview || panel || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
       e.preventDefault()
       step(e.shiftKey ? 1 : -1)
     }
@@ -137,6 +146,14 @@ export default function App() {
         apply={() => save(preview.drawing, true)} minimize={() => transformation.run('minimize')}
         pending={!!transformation.pending} error={transformation.error} />
     : <Inspector drawing={drawing} open={open} status={status} retry={() => retry(n => n + 1)}
+        simulate={() => {
+          layoutTask.current?.abort()
+          // 移动端弹层退出期间仍为原生模态框，等它释放焦点后再挂载输入框。
+          if (panel) {
+            simulateAfterClose.current = true
+            close()
+          } else setSimulating(true)
+        }}
         pending={transformation.pending} error={transformation.error} run={action => {
           layoutTask.current?.abort()
           void transformation.run(action)
@@ -162,34 +179,35 @@ export default function App() {
       <nav className="ml-auto flex items-center gap-1">
         <Button className="icon" title="使用说明" onClick={() => open({ type: 'help' })}><CircleHelp /></Button>
         <Button className="icon" title="文件" onClick={() => open({ type: 'file' })}><FolderOpen /></Button>
-        <Button className="icon" title="切换侧边栏" onClick={() => {
+        {!simulating && <Button className="icon" title="切换侧边栏" onClick={() => {
           if (window.matchMedia('(max-width: 800px)').matches) open({ type: 'inspector' })
           else setSidebar(!sidebar)
-        }}><PanelRight /></Button>
+        }}><PanelRight /></Button>}
       </nav>
     </header>
     <div className="workspace">
-      <Diagram key={preview ? (preview.original ? 'original' : minimized ? 'minimum' : 'dfa') : 'edit'} drawing={shown} revision={revision}
-        review={preview && {
-          original: preview.original, minimized: !!minimized,
-          focus: preview.original ? preview.groups[preview.selected] : [preview.selected],
-          select: transformation.select,
-          switchView: transformation.showOriginal,
-          exit: transformation.reset,
-        }}
-        editState={(id, point) => open({ type: 'state', id, point })}
-        editArc={arc => open({ type: 'arc', arc })}
-        moveState={(id, point) => save(moveState(drawing, id, point))}
-        arrange={arranging ? undefined : arrangeAll}
-        undo={index > 0 ? () => step(-1) : undefined} redo={index < history.length - 1 ? () => step(1) : undefined} />
+      {simulating ? <SimulationView drawing={drawing} exit={() => setSimulating(false)} /> :
+        preview ? <ReviewStage transformation={transformation} /> :
+        <Diagram drawing={shown} revision={revision}
+          editState={(id, point) => open({ type: 'state', id, point })}
+          editArc={arc => open({ type: 'arc', arc })}
+          moveState={(id, point) => save(moveState(drawing, id, point))}
+          arrange={arranging ? undefined : arrangeAll}
+          undo={index > 0 ? () => step(-1) : undefined} redo={index < history.length - 1 ? () => step(1) : undefined} />}
       {layoutError && <Button className="layout-error glass" role="alert" onClick={() => setLayoutError(false)}>
         布局失败，已保留原图。点击关闭
       </Button>}
-      <motion.aside initial={false} inert={!sidebar} animate={{ width: sidebar ? 'var(--side)' : 0 }}
-        transition={reduced ? { duration: 0 } : spring}>{inspector}</motion.aside>
-      <Button className="mobile-tools primary" onClick={() => open({ type: 'inspector' })}><PanelRight />{preview ? '结果' : '编辑'}</Button>
+      {!simulating && <motion.aside initial={false} inert={!sidebar} animate={{ width: sidebar ? 'var(--side)' : 0 }}
+        transition={reduced ? { duration: 0 } : spring}>{inspector}</motion.aside>}
+      {!simulating && <Button className={preview ? 'mobile-tools review-tools primary' : 'mobile-tools primary'}
+        onClick={() => open({ type: 'inspector' })}><PanelRight />{preview ? '结果' : '编辑'}</Button>}
     </div>
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => {
+      if (simulateAfterClose.current) {
+        simulateAfterClose.current = false
+        setSimulating(true)
+      }
+    }}>
       {panel && <Sheet title={title} close={close}>
         {panel.type === 'inspector' ? inspector :
           panel.type === 'toRegex' ? <RegexOutput machine={(preview?.drawing ?? drawing).machine}
@@ -213,6 +231,8 @@ export default function App() {
             <li>选择“自动机转正规式”查看结果和消除顺序。可复制结果，也可填入输入框，确认生成后才会替换当前图。</li>
             <li>选择“确定化”生成完整 DFA。点选子集或矩阵查看推导，可切换原图。选择“使用此 DFA”继续编辑，撤销可恢复原图。</li>
             <li>选择“最小化”查看等价类和划分过程。NFA 请先确定化，再从结果面板直接最小化。此时“原图”显示最小化之前的 DFA。</li>
+            <li>选择“字符串模拟”，输入字符串或留空，开始后可单步或播放。蓝色标出当前转移和状态，读完后判断是否到达终态。</li>
+            <li>确定化和最小化结果支持逐步回放。选择“对比”，点选结果状态可在原图查看对应成员。</li>
             <li>拖动画布平移，滚轮或双指缩放。使用 ⌘ Z 或 Ctrl Z 撤销，按住 Shift 可重做。</li>
             <li>切换示例或新建后可以撤销。刷新前请通过“文件”保存 JSON。</li>
           </ol> : <EditorForms key={panel.type} panel={panel} drawing={drawing} save={save} />}

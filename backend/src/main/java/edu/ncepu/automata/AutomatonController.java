@@ -9,9 +9,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 public class AutomatonController {
     private final AutomatonValidator validator = new AutomatonValidator();
+
+    record SimulationRequest(Automaton machine, List<String> symbols) {}
+
+    @PostMapping("/api/automata/simulate")
+    public AutomatonSimulator.Result simulate(@RequestBody SimulationRequest request) {
+        if (request.machine() == null) throw new InvalidAutomaton("machine", "请提供自动机");
+        return new AutomatonSimulator().simulate(validator.validate(request.machine()), request.symbols());
+    }
 
     @PostMapping("/api/automata/validate")
     public Automaton validate(@RequestBody Automaton automaton) {

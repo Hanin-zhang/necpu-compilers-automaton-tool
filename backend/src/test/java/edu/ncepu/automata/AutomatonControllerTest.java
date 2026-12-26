@@ -156,4 +156,22 @@ class AutomatonControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field").value("matrix[0][a]"));
     }
+
+    @Test
+    void simulationReturnsInitialClosureAndLocatesInvalidInput() throws Exception {
+        String body = """
+                {"machine":{"states":["0","1"],"alphabet":["id"],"startState":"0","acceptStates":["1"],
+                "matrix":{"0":{"id":["1"]}}},"symbols":%s}
+                """;
+        mvc.perform(post("/api/automata/simulate").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("[\"id\"]")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"frames":[["0"],["1"]],"accepted":true}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+        mvc.perform(post("/api/automata/simulate").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("[\"id\",\"ε\"]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("symbols[1]"));
+    }
 }

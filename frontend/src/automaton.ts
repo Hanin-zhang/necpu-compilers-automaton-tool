@@ -119,7 +119,13 @@ export function fromRegex(expression: string, signal: AbortSignal): Promise<Auto
   return postMachine('/api/automata/from-regex', { expression }, signal)
 }
 
-async function postMachine<T>(url: string, input: Automaton | { expression: string }, signal: AbortSignal): Promise<T> {
+export type Simulation = { frames: string[][]; accepted: boolean }
+
+export function simulate(machine: Automaton, symbols: string[], signal: AbortSignal): Promise<Simulation> {
+  return postMachine('/api/automata/simulate', { machine, symbols }, signal)
+}
+
+async function postMachine<T>(url: string, input: object, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

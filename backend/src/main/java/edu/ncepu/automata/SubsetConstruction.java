@@ -9,9 +9,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
-
-import static edu.ncepu.automata.Automaton.EPSILON;
 
 /** 对已校验的自动机执行子集构造，按广度优先的发现顺序编号。 */
 public final class SubsetConstruction {
@@ -27,7 +24,7 @@ public final class SubsetConstruction {
         var matrix = new LinkedHashMap<String, Map<String, Set<String>>>();
         var steps = new ArrayList<Step>();
 
-        var initial = closure(nfa, Set.of(nfa.startState()));
+        var initial = nfa.closure(Set.of(nfa.startState()));
         ids.put(initial, "D0");
         subsets.put("D0", initial);
         pending.add("D0");
@@ -40,8 +37,8 @@ public final class SubsetConstruction {
             }
             var row = new LinkedHashMap<String, Set<String>>();
             for (String symbol : nfa.alphabet()) {
-                var moved = move(nfa, members, symbol);
-                var destination = closure(nfa, moved);
+                var moved = nfa.move(members, symbol);
+                var destination = nfa.closure(moved);
                 String target = ids.get(destination);
                 boolean discovered = target == null;
                 if (discovered) {
@@ -63,25 +60,5 @@ public final class SubsetConstruction {
 
         var dfa = new Automaton(List.copyOf(subsets.keySet()), nfa.alphabet(), "D0", accepting, matrix);
         return new Result(dfa, subsets, steps);
-    }
-
-    private Set<String> move(Automaton nfa, Set<String> states, String symbol) {
-        var targets = new TreeSet<String>();
-        for (String state : states) {
-            targets.addAll(nfa.matrix().get(state).get(symbol));
-        }
-        return targets;
-    }
-
-    private Set<String> closure(Automaton nfa, Set<String> seeds) {
-        var reached = new TreeSet<>(seeds);
-        var queue = new ArrayDeque<>(seeds);
-        while (!queue.isEmpty()) {
-            var row = nfa.matrix().get(queue.remove());
-            for (String next : row.getOrDefault(EPSILON, Set.of())) {
-                if (reached.add(next)) queue.add(next);
-            }
-        }
-        return Collections.unmodifiableSet(reached);
     }
 }

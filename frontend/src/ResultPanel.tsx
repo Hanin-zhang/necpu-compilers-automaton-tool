@@ -36,7 +36,7 @@ function SubsetDetails({ preview }: { preview: Preview }) {
   </div>
 }
 
-function PartitionDetails({ result }: { result: Minimization }) {
+function PartitionDetails({ result, round }: { result: Minimization; round?: number }) {
   const { partitions, removed, trap, missingTransitions, alreadyMinimal } = result
   const merges = partitions.at(-1)!.filter(group => group.length > 1)
   const verdict = alreadyMinimal ? '已最小' : trap ? '需要补全转移'
@@ -53,7 +53,7 @@ function PartitionDetails({ result }: { result: Minimization }) {
       <h3>划分过程</h3><span className="caption">{partitions.length === 1 ? '初始划分已稳定' : '细分 ' + (partitions.length - 1) + ' 轮后稳定'}</span>
     </div>
     <ol className="group partition-list" aria-label="划分过程">
-      {partitions.map((groups, i) => <li key={i}>
+      {partitions.map((groups, i) => <li key={i} data-selected={round === i}>
         <span>{i === 0 ? '初始' : '第 ' + i + ' 轮'}</span>{groups.map(format).join('  ')}
       </li>)}
     </ol>
@@ -80,7 +80,7 @@ export default function ResultPanel({ preview, select, apply, minimize, showRege
       </Button>}
     </div>
     {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
-    {minimized && <PartitionDetails result={result} />}
+    {minimized && <PartitionDetails result={result} round={preview.round} />}
     <div className="section-head"><h3>{table}</h3></div>
     <div className="group matrix subsets">
       <table aria-label={table}>
@@ -103,7 +103,7 @@ export default function ResultPanel({ preview, select, apply, minimize, showRege
         })}</tbody>
       </table>
     </div>
-    {!minimized && <SubsetDetails preview={preview} />}
+    {!minimized && selected && <SubsetDetails preview={preview} />}
     <div className="section-head">
       <h3>DFA 转换矩阵</h3>
       <div className="flex items-center gap-3">

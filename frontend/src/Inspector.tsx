@@ -1,4 +1,4 @@
-import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, Combine, Workflow, RotateCw, Braces, CaseSensitive } from 'lucide-react'
+import { ArrowRight, CircleDot, Plus, MoveUpRight, Download, CheckCircle2, Combine, Workflow, RotateCw, Braces, CaseSensitive, Play } from 'lucide-react'
 import { Button } from './Controls'
 import type { Operation } from './useTransformation'
 import Matrix from './Matrix'
@@ -15,12 +15,13 @@ type Props = {
   open: (panel: Panel) => void
   status: string
   retry: () => void
+  simulate: () => void
   run: (action: Operation) => void
   pending?: Operation
   error: string
 }
 
-export default function Inspector({ drawing, open, status, retry, run, pending, error }: Props) {
+export default function Inspector({ drawing, open, status, retry, run, simulate, pending, error }: Props) {
   const m = drawing.machine
   const count = Object.values(m.matrix).flatMap(row => Object.values(row)).reduce((total, cell) => total + cell.length, 0)
   const rows = [
@@ -47,6 +48,7 @@ export default function Inspector({ drawing, open, status, retry, run, pending, 
       </Button>
       <Button className="secondary" onClick={() => open({ type: 'regex' })}>正规式转 ε-NFA</Button>
       <Button className="secondary" disabled={!!pending} onClick={() => open({ type: 'toRegex' })}>自动机转正规式</Button>
+      <Button className="secondary col-span-2" disabled={!!pending} onClick={simulate}><Play />字符串模拟</Button>
     </div>
     {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
     <div className="section-head">

@@ -8,14 +8,11 @@ import type { Determinization, Minimization } from './automaton'
 vi.mock('./Diagram', () => ({
   default: ({ drawing, review, undo }: {
     drawing: { machine: { states: string[] } }
-    review?: { original: boolean; focus: string[]; switchView: (value: boolean) => void }
+    review?: { focus: string[] }
     undo?: () => void
   }) => <div>
     <span data-testid="nodes">{drawing.machine.states.join(',')}</span>
-    {review && <>
-      <span data-testid="focus">{review.focus.join(',')}</span>
-      <button onClick={() => review.switchView(!review.original)}>切换视图</button>
-    </>}
+    {review && <span data-testid="focus">{review.focus.join(',')}</span>}
     <button onClick={undo}>撤销</button>
   </div>,
 }))
@@ -65,7 +62,7 @@ describe('03-F1 确定化结果', () => {
     expect(screen.getByText(/移动到 \{1, 2\}/)).toBeVisible()
     expect(screen.getByText('包含原终态 {2}，因此 D1 是终态。')).toBeVisible()
     expect(screen.getByTestId('focus')).toHaveTextContent('D1')
-    click('切换视图')
+    click('原图')
     expect(screen.getByTestId('focus')).toHaveTextContent('0,1,2')
     expect(screen.getByTestId('nodes')).toHaveTextContent('0,1,2')
     click('查看子集 D0')
@@ -150,7 +147,7 @@ describe('04-F1 最小化结果', () => {
       ['{M1}', '{M1}', '{M2}', '{M0}', '{M2}', '{M2}'])
     click('状态 M0，符号 b')
     expect(screen.getByTestId('focus')).toHaveTextContent('M1')
-    click('切换视图')
+    click('原图')
     expect(screen.getByTestId('focus')).toHaveTextContent('B,C')
     click('使用此 DFA')
     await screen.findByText('校验通过')
@@ -178,7 +175,7 @@ describe('04-F1 最小化结果', () => {
     click('最小化')
     await screen.findByText('已最小')
     expect(request.mock.calls[2][0]).toEqual(cycle.dfa)
-    click('切换视图')
+    click('原图')
     expect(screen.getByTestId('nodes')).toHaveTextContent('D0,D1')
     click('使用此 DFA')
     click('撤销')
@@ -204,5 +201,45 @@ describe('04-F1 最小化结果', () => {
     expect(screen.getByText('新增陷阱状态 T，补全 2 条缺失转移。')).toBeVisible()
     expect(screen.getByText('0、T 合并为 M0。')).toBeVisible()
     expect(screen.queryByText('已最小')).not.toBeInTheDocument()
+  })
+})
+
+describe('07-F2 双画布对照与算法回放', () => {
+  it('样例 B 选择合并状态同步标出原图成员，回放划分后切换示例清空选中', async () => {
+    const request = vi.fn(() => Response.json(sampleB))
+    await openForMinimization('B · 含等价状态的 DFA', request)
+    await screen.findByText('4 → 3 个状态')
+    click('对比')
+    click('查看等价类 M1')
+    const focus = () => screen.getAllByTestId('focus').map(node => node.textContent)
+    expect(focus()).toEqual(['B,C', 'M1'])
+    click('下一步')
+    expect(screen.getByText('初始').parentElement).toHaveAttribute('data-selected', 'true')
+    click('下一步')
+    expect(focus()).toEqual(['A,B,C', 'M0,M1'])
+    expect(button('下一步')).toBeDisabled()
+    click('重置')
+    expect(focus()).toEqual(['', ''])
+    click('播放')
+    click('加载示例')
+    click('A · 三状态自动机')
+    await screen.findByText('校验通过')
+    expect(screen.queryByTestId('focus')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '播放控制' })).not.toBeInTheDocument()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('按返回顺序回放确定化步骤，矩阵与两张图同时回退', async () => {
+    const fetch = await openCycle(async () => Response.json(cycle))
+    await screen.findByText('确定化结果')
+    click('对比')
+    click('下一步')
+    click('下一步')
+    expect(screen.getAllByTestId('focus').map(el => el.textContent)).toEqual(['0,1,2', 'D1'])
+    expect(button('状态 D0，符号 a').parentElement).toHaveAttribute('data-selected', 'true')
+    click('上一步')
+    expect(screen.getAllByTestId('focus').map(el => el.textContent)).toEqual(['0,1', 'D0'])
+    expect(button('状态 D0，符号 a').parentElement).toHaveAttribute('data-selected', 'false')
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/determinize'))).toHaveLength(1)
   })
 })

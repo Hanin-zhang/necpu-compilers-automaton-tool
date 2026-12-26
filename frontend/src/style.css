@@ -157,11 +157,8 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 .reviewing .react-flow__handle { display: none; }
 .reviewing .react-flow__edge, .reviewing .symbol { cursor: default; }
 .reviewing .react-flow__node { cursor: pointer; }
-.reviewing .focused .state-node {
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.switch-view button { min-width: 56px; }
-.switch-view button[aria-pressed=true], .result-panel [data-selected=true] {
+
+.result-panel [data-selected=true] {
   color: var(--action);
   background-color: color-mix(in srgb, var(--accent) 11%, var(--surface));
 }
@@ -179,7 +176,6 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 .partition-list li { display: flex; gap: 14px; align-items: baseline; padding: 9px 0; font-size: 14px; overflow-wrap: anywhere; }
 .partition-list li + li { border-top: 1px solid var(--hairline); }
 .partition-list span { min-width: 48px; flex: none; color: var(--secondary); font-size: 13px; }
-.switch-view button { padding-inline: 7px; }
 
 .regex-form input, .regex-form strong, .regex-keys button { font-family: ui-monospace, Menlo, monospace; }
 .regex-form input { font-size: 19px; }
@@ -206,3 +202,64 @@ input[type=checkbox] { margin-left: auto; width: 20px; height: 20px; accent-colo
 }
 .elimination li { overflow-wrap: anywhere; }
 .elimination li:not(:last-child)::after { content: '→'; margin-left: 8px; color: var(--secondary); }
+
+/* 演示区为播放条留出空间，缩放与拖动只作用于所在画布。 */
+.stage, .panes { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.stage { flex-direction: column; container-type: inline-size; }
+.paired .canvas + .canvas { border-left: 1px solid var(--hairline); }
+.canvas-label { top: 16px; left: 16px; padding: 7px 14px; font-size: 14px; }
+.review-head, .word-entry, .playback, .transport, .trace-summary, .trace-summary strong {
+  display: flex; align-items: center; gap: 10px;
+}
+.review-head, .word-entry { padding: 10px 20px; border-bottom: 1px solid var(--hairline); }
+.review-head { justify-content: space-between; }
+.review-head .icon, .word-entry .icon { background: var(--fill); flex: none; }
+.switch-view { padding: 3px; display: flex; background: var(--fill); border-radius: 24px; }
+.switch-view button { corner-shape: round; font-size: 14px; padding: 0 15px; min-height: 34px; border-radius: 20px; }
+.switch-view button[aria-pressed=true] { color: var(--action); background: var(--surface); box-shadow: var(--shadow); }
+.switch-view svg.lucide { width: 16px; }
+.word-entry h2 { font-size: 17px; }
+.word-entry input:not([type=checkbox]) { background: var(--panel); margin: 0; flex: 1; max-width: 520px; min-width: 0; }
+.word-entry .primary { padding: 0 18px; }
+.word-hint, .word-error { text-align: center; padding: 10px 18px; font-size: 14px; overflow-wrap: anywhere; }
+.word-hint { color: var(--secondary); border-top: 1px solid var(--hairline); padding-block: 18px; }
+.playback {
+  justify-content: space-between; gap: 16px; border-top: 1px solid var(--hairline);
+  padding: 14px 24px max(14px, env(safe-area-inset-bottom)); min-height: 76px;
+}
+.transport { gap: 3px; flex: none; }
+.transport span { min-width: 60px; text-align: center; font-variant-numeric: tabular-nums; color: var(--secondary); font-size: 13px; }
+.transport .icon { width: 44px; height: 44px; }
+.transport .play { color: var(--page); background: var(--action); }
+.transport .play svg { fill: currentColor; }
+.transport .play:not(:disabled):hover { background: var(--accent); }
+.frame-info { min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 540; max-height: 17dvh; overflow: auto; }
+.tape { display: flex; gap: 4px; overflow: auto; font: 600 17px/32px ui-monospace, monospace; }
+.tape span { background: var(--fill); padding: 0 8px; min-width: 32px; text-align: center; border-radius: 9px; flex: none; }
+.tape [data-read=true] { background: transparent; color: var(--secondary); }
+.tape [aria-current=step] { background: var(--action); color: var(--page); }
+.trace-summary { margin-top: 7px; color: var(--secondary); font-size: 14px; font-weight: 400; }
+.trace-summary strong { flex: none; font-size: 15px; gap: 5px; }
+.reviewing .traversed .react-flow__edge-path { stroke: var(--action); stroke-width: 3.4; }
+.traversed .symbol rect { stroke: var(--action); fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.traversed .read-symbol { fill: var(--action); font-weight: 750; }
+.stage .focused .state-node { box-shadow: 0 0 0 4px var(--action), 0 0 0 11px color-mix(in srgb, var(--accent) 20%, transparent); }
+.simulation .react-flow__node { cursor: default; }
+@container (max-width: 700px) {
+  .paired { flex-direction: column; }
+  .paired .canvas + .canvas { border-left: 0; border-top: 1px solid var(--hairline); }
+  .paired .zoom { left: 10px; bottom: 10px; }
+  .canvas-label { top: 10px; left: 10px; }
+  .playback { flex-direction: column; gap: 8px; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
+  .frame-info { width: 100%; text-align: center; }
+  .tape, .trace-summary { justify-content: safe center; }
+  .word-entry, .review-head { padding: 8px 12px; gap: 7px; }
+  .word-entry h2 { display: none; }
+  .word-entry .primary { padding-inline: 10px; }
+  .switch-view button { padding-inline: 10px; }
+}
+@media (max-width: 800px) {
+  .review-tools { top: 76px; right: 12px; bottom: auto; min-height: 38px; padding-inline: 12px; }
+  .review-tools svg { display: none; }
+  .switch-view button { min-height: 38px; }
+}
